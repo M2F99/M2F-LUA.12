@@ -1,0 +1,345 @@
+-- M2F-LUA (بسيط جداً)
+local player = game.Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Camera = workspace.CurrentCamera
+local Mouse = player:GetMouse()
+
+-- ════════════════════════════════════════════
+-- 1. GUI
+-- ════════════════════════════════════════════
+local gui = Instance.new("ScreenGui")
+gui.Name = "M2F"
+gui.Parent = player.PlayerGui
+gui.ResetOnSpawn = false
+
+-- ════════════════════════════════════════════
+-- 2. ICON (أيقونة M)
+-- ════════════════════════════════════════════
+local icon = Instance.new("TextButton")
+icon.Size = UDim2.new(0, 40, 0, 40)
+icon.Position = UDim2.new(0, 10, 0, 100)
+icon.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+icon.Text = "M"
+icon.TextColor3 = Color3.fromRGB(255, 215, 0)
+icon.TextScaled = true
+icon.Font = Enum.Font.GothamBold
+icon.Parent = gui
+
+-- زوايا دائرية
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = icon
+
+-- ════════════════════════════════════════════
+-- 3. القائمة (بسيطة)
+-- ════════════════════════════════════════════
+local menu = Instance.new("Frame")
+menu.Size = UDim2.new(0, 160, 0, 200)
+menu.Position = UDim2.new(0, 10, 0, 150)
+menu.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+menu.Visible = false
+menu.Parent = gui
+
+local menuCorner = Instance.new("UICorner")
+menuCorner.CornerRadius = UDim.new(0, 8)
+menuCorner.Parent = menu
+
+-- العنوان
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 25)
+title.Position = UDim2.new(0, 0, 0, 5)
+title.BackgroundTransparency = 1
+title.Text = "M2F-LUA"
+title.TextColor3 = Color3.fromRGB(255, 215, 0)
+title.TextScaled = true
+title.Font = Enum.Font.GothamBold
+title.Parent = menu
+
+-- ════════════════════════════════════════════
+-- 4. الأزرار (يدوي)
+-- ════════════════════════════════════════════
+local function makeBtn(text, y)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.85, 0, 0, 28)
+    btn.Position = UDim2.new(0.075, 0, y, 0)
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    btn.Text = text .. " OFF"
+    btn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    btn.TextScaled = true
+    btn.Font = Enum.Font.GothamBold
+    local bcorner = Instance.new("UICorner")
+    bcorner.CornerRadius = UDim.new(0, 4)
+    bcorner.Parent = btn
+    btn.Parent = menu
+    return btn
+end
+
+local voidBtn = makeBtn("VOID", 0.15)
+local tpBtn = makeBtn("TP", 0.33)
+local kickBtn = makeBtn("KICK", 0.51)
+local aimBtn = makeBtn("AIM", 0.69)
+
+-- ════════════════════════════════════════════
+-- 5. وظائف اللعبة
+-- ════════════════════════════════════════════
+local voidState = false
+local voidConn = nil
+local tpState = false
+local tpConn = nil
+local aimState = false
+local aimConn = nil
+local fovCircle = nil
+
+-- VOID
+voidBtn.MouseButton1Click:Connect(function()
+    voidState = not voidState
+    voidBtn.Text = "VOID" .. (voidState and " ON" or " OFF")
+    voidBtn.BackgroundColor3 = voidState and Color3.fromRGB(0, 180, 80) or Color3.fromRGB(35, 35, 50)
+    voidBtn.TextColor3 = voidState and Color3.fromRGB(0, 255, 150) or Color3.fromRGB(200, 200, 200)
+    
+    if voidConn then voidConn:Disconnect(); voidConn = nil end
+    if voidState then
+        voidConn = RunService.Heartbeat:Connect(function()
+            local c = player.Character
+            if c and c.PrimaryPart then
+                c:SetPrimaryPartCFrame(CFrame.new(
+                    math.random(-99999999, 99999999),
+                    math.random(100, 99999999),
+                    math.random(-99999999, 99999999)
+                ))
+                if c:FindFirstChild("Humanoid") then
+                    c.Humanoid.PlatformStand = true
+                end
+            end
+        end)
+    end
+end)
+
+-- TP
+tpBtn.MouseButton1Click:Connect(function()
+    tpState = not tpState
+    tpBtn.Text = "TP" .. (tpState and " ON" or " OFF")
+    tpBtn.BackgroundColor3 = tpState and Color3.fromRGB(0, 180, 80) or Color3.fromRGB(35, 35, 50)
+    tpBtn.TextColor3 = tpState and Color3.fromRGB(0, 255, 150) or Color3.fromRGB(200, 200, 200)
+    
+    if tpConn then tpConn:Disconnect(); tpConn = nil end
+    if tpState then
+        tpConn = RunService.Heartbeat:Connect(function()
+            local c = player.Character
+            if not c or not c.PrimaryPart then return end
+            local target, d = nil, math.huge
+            for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+                if plr ~= player and plr.Character and plr.Character.PrimaryPart then
+                    local dist = (plr.Character.PrimaryPart.Position - c.PrimaryPart.Position).Magnitude
+                    if dist < d then d = dist; target = plr end
+                end
+            end
+            if target and target.Character and target.Character.PrimaryPart then
+                local p = target.Character.PrimaryPart.Position
+                c:SetPrimaryPartCFrame(CFrame.new(p - target.Character.PrimaryPart.CFrame.LookVector * 0.2, p))
+            end
+        end)
+    end
+end)
+
+-- KICK
+kickBtn.MouseButton1Click:Connect(function()
+    kickBtn.Text = "KICK ON"
+    kickBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
+    kickBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+    
+    local target, d = nil, math.huge
+    local c = player.Character
+    for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+        if plr ~= player and plr.Character and plr.Character.PrimaryPart and c and c.PrimaryPart then
+            local dist = (plr.Character.PrimaryPart.Position - c.PrimaryPart.Position).Magnitude
+            if dist < d then d = dist; target = plr end
+        end
+    end
+    if not target then target = player end
+    if target and target.Character and target.Character.PrimaryPart then
+        local pos = target.Character.PrimaryPart.Position
+        for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+            if plr ~= target and plr.Character and plr.Character.PrimaryPart then
+                plr.Character:SetPrimaryPartCFrame(CFrame.new(pos + Vector3.new(math.random(-5,5),0,math.random(-5,5))))
+            end
+        end
+        if player.Character and player.Character.PrimaryPart then
+            player.Character:SetPrimaryPartCFrame(CFrame.new(pos + Vector3.new(0,0,-2)))
+        end
+    end
+    task.wait(0.5)
+    kickBtn.Text = "KICK OFF"
+    kickBtn.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    kickBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+end)
+
+-- AIM
+aimBtn.MouseButton1Click:Connect(function()
+    aimState = not aimState
+    aimBtn.Text = "AIM" .. (aimState and " ON" or " OFF")
+    aimBtn.BackgroundColor3 = aimState and Color3.fromRGB(0, 180, 80) or Color3.fromRGB(35, 35, 50)
+    aimBtn.TextColor3 = aimState and Color3.fromRGB(0, 255, 150) or Color3.fromRGB(200, 200, 200)
+    
+    if aimConn then aimConn:Disconnect(); aimConn = nil end
+    if aimState then
+        fovCircle = Instance.new("ImageLabel")
+        fovCircle.Size = UDim2.new(0, 140, 0, 140)
+        fovCircle.Position = UDim2.new(0.5, -70, 0.5, -70)
+        fovCircle.BackgroundTransparency = 1
+        fovCircle.Image = "rbxassetid://1316042124"
+        fovCircle.ImageColor3 = Color3.fromRGB(255, 215, 0)
+        fovCircle.ImageTransparency = 0.5
+        fovCircle.ZIndex = 999
+        fovCircle.Parent = gui
+        
+        aimConn = RunService.Heartbeat:Connect(function()
+            local c = player.Character
+            if not c or not c.PrimaryPart then return end
+            local target, bestDist = nil, math.huge
+            for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+                if plr ~= player and plr.Character and plr.Character.PrimaryPart then
+                    local pos = plr.Character.PrimaryPart.Position
+                    local screenPos, onScreen = Camera:WorldToScreenPoint(pos)
+                    if onScreen then
+                        local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+                        local dist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                        if dist < 70 then
+                            local realDist = (pos - c.PrimaryPart.Position).Magnitude
+                            if realDist < bestDist then bestDist = realDist; target = plr end
+                        end
+                    end
+                end
+            end
+            if target and target.Character and target.Character.PrimaryPart then
+                Mouse.Hit = CFrame.new(Mouse.Hit.Position, target.Character.PrimaryPart.Position)
+            end
+        end)
+    else
+        if fovCircle then fovCircle:Destroy(); fovCircle = nil end
+    end
+end)
+
+-- ════════════════════════════════════════════
+-- 6. إعادة تشغيل تلقائي
+-- ════════════════════════════════════════════
+local function onRespawn()
+    if voidState then
+        voidBtn.Text = "VOID ON"
+        voidBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
+        voidBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+        if voidConn then voidConn:Disconnect(); voidConn = nil end
+        voidConn = RunService.Heartbeat:Connect(function()
+            local c = player.Character
+            if c and c.PrimaryPart then
+                c:SetPrimaryPartCFrame(CFrame.new(
+                    math.random(-99999999, 99999999),
+                    math.random(100, 99999999),
+                    math.random(-99999999, 99999999)
+                ))
+                if c:FindFirstChild("Humanoid") then
+                    c.Humanoid.PlatformStand = true
+                end
+            end
+        end)
+    end
+    if tpState then
+        tpBtn.Text = "TP ON"
+        tpBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
+        tpBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+        if tpConn then tpConn:Disconnect(); tpConn = nil end
+        tpConn = RunService.Heartbeat:Connect(function()
+            local c = player.Character
+            if not c or not c.PrimaryPart then return end
+            local target, d = nil, math.huge
+            for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+                if plr ~= player and plr.Character and plr.Character.PrimaryPart then
+                    local dist = (plr.Character.PrimaryPart.Position - c.PrimaryPart.Position).Magnitude
+                    if dist < d then d = dist; target = plr end
+                end
+            end
+            if target and target.Character and target.Character.PrimaryPart then
+                local p = target.Character.PrimaryPart.Position
+                c:SetPrimaryPartCFrame(CFrame.new(p - target.Character.PrimaryPart.CFrame.LookVector * 0.2, p))
+            end
+        end)
+    end
+    if aimState then
+        aimBtn.Text = "AIM ON"
+        aimBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 80)
+        aimBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+        if aimConn then aimConn:Disconnect(); aimConn = nil end
+        fovCircle = Instance.new("ImageLabel")
+        fovCircle.Size = UDim2.new(0, 140, 0, 140)
+        fovCircle.Position = UDim2.new(0.5, -70, 0.5, -70)
+        fovCircle.BackgroundTransparency = 1
+        fovCircle.Image = "rbxassetid://1316042124"
+        fovCircle.ImageColor3 = Color3.fromRGB(255, 215, 0)
+        fovCircle.ImageTransparency = 0.5
+        fovCircle.ZIndex = 999
+        fovCircle.Parent = gui
+        aimConn = RunService.Heartbeat:Connect(function()
+            local c = player.Character
+            if not c or not c.PrimaryPart then return end
+            local target, bestDist = nil, math.huge
+            for _, plr in ipairs(game:GetService("Players"):GetPlayers()) do
+                if plr ~= player and plr.Character and plr.Character.PrimaryPart then
+                    local pos = plr.Character.PrimaryPart.Position
+                    local screenPos, onScreen = Camera:WorldToScreenPoint(pos)
+                    if onScreen then
+                        local center = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+                        local dist = (Vector2.new(screenPos.X, screenPos.Y) - center).Magnitude
+                        if dist < 70 then
+                            local realDist = (pos - c.PrimaryPart.Position).Magnitude
+                            if realDist < bestDist then bestDist = realDist; target = plr end
+                        end
+                    end
+                end
+            end
+            if target and target.Character and target.Character.PrimaryPart then
+                Mouse.Hit = CFrame.new(Mouse.Hit.Position, target.Character.PrimaryPart.Position)
+            end
+        end)
+    end
+end
+
+player.CharacterAdded:Connect(onRespawn)
+task.wait(0.5)
+if player.Character then onRespawn() end
+
+-- ════════════════════════════════════════════
+-- 7. فتح القائمة بالأيقونة
+-- ════════════════════════════════════════════
+local menuOpen = false
+icon.MouseButton1Click:Connect(function()
+    menuOpen = not menuOpen
+    menu.Visible = menuOpen
+end)
+
+-- ════════════════════════════════════════════
+-- 8. سحب الأيقونة
+-- ════════════════════════════════════════════
+local drag = false
+local dragStart, startPos
+icon.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        drag = true
+        dragStart = i.Position
+        startPos = icon.Position
+    end
+end)
+icon.InputEnded:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        drag = false
+    end
+end)
+UserInputService.InputChanged:Connect(function(i)
+    if drag and i.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = i.Position - dragStart
+        icon.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+print("✅ M2F-LUA LOADED (بسيط ومضمون)")
+print("🎯 اضغط على M في الشاشة")
